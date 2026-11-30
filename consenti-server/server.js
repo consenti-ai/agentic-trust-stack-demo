@@ -49,7 +49,7 @@ const OWNER_PARTY = { name: 'Blocksee (FHBK Technologies Inc)', email: process.e
 // This must be a real inbox: Blocksee silently drops invitations to fake
 // domains. The seller only sends signing invitations to this address, so the
 // acceptance endpoint cannot be used to mail arbitrary people.
-const BUYER_SIGNER = { name: 'Acme Corp (ProcureBot)', email: process.env.DEMO_BUYER_SIGNER_EMAIL || 'jhillier@certisyn.com' };
+const BUYER_SIGNER = { name: 'Acme Corp (ProcureBot)', email: process.env.DEMO_BUYER_SIGNER_EMAIL || 'eric@blocksee.co' };
 
 // Certisyn's own SecretVM domain, per Alex @ SCRT Labs (2026-07-15). It is
 // ephemeral: SecretVM has no in-place update, so it changes when they redeploy.

@@ -422,8 +422,8 @@ body {
     decides whether it may accept alone or must route for human signature, and payment over x402 is tied to the agreement.
   </div>
   <div class="run-row">
-    <button class="run-btn" onclick="startDemo('A')">▶&nbsp; Path A · Agent has authority</button>
-    <button class="run-btn alt" onclick="startDemo('B')">▶&nbsp; Path B · Route for human signature</button>
+    <button class="run-btn" id="runA" onclick="startDemo('A')">▶&nbsp; Path A · Agent has authority</button>
+    <button class="run-btn alt" id="runB" onclick="startDemo('B')">▶&nbsp; Path B · Route for human signature</button>
   </div>
   <div class="ov-stack">
     <em>Secret Network</em><span>→</span><em>Consenti</em><span>→</span><em>Certisyn</em><span>→</span><em>Blocksee</em><span>→</span><em>x402</em>
@@ -438,6 +438,20 @@ body {
 </div>
 
 <script>
+// ── Single-path links ─────────────────────────────────────────
+// /demo.html?path=A or ?path=B shows only that path, so each can be shared
+// as its own demo. With no parameter both buttons are offered.
+(function () {
+  const only = (new URLSearchParams(window.location.search).get('path') || '').toUpperCase();
+  if (only !== 'A' && only !== 'B') return;
+  const hide = document.getElementById(only === 'A' ? 'runB' : 'runA');
+  if (hide) hide.style.display = 'none';
+  const sub = document.querySelector('.ov-sub');
+  if (sub) sub.textContent = only === 'A'
+    ? "Watch a buying agent purchase Blocksee Professional API access on its own. Its principal's grant covers the price, so the agent accepts the terms itself, Blocksee records the acceptance, and payment over x402 is tied to the agreement."
+    : "Watch a buying agent reach the limit of its authority. The price exceeds its principal's grant, so it routes the agreement to people for signature through Blocksee. Nothing proceeds until both have signed, and payment over x402 is then tied to the agreement.";
+})();
+
 // ── Utilities ─────────────────────────────────────────────────
 let tStart, tId, cancelled = false;
 

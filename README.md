@@ -41,7 +41,9 @@ BLOCKSEE_API_KEY=bsk_your_staging_key node server.js
 
 On a Mac the key is read from the `blocksee-staging` Claude Desktop connection if the variable is not set.
 
-Path B emails real signing links: one to the owner party and one to the buyer's signer. Set `DEMO_BUYER_SIGNER_EMAIL` and `BLOCKSEE_OWNER_EMAIL` to inboxes you control before running it. Both people must sign for the run to continue.
+Path B emails real signing links: one to the owner party (`BLOCKSEE_OWNER_EMAIL`, default forsteric@gmail.com) and one to the buyer's signer (`DEMO_BUYER_SIGNER_EMAIL`, default eric@blocksee.co). Change them to inboxes you control if you are not the maintainer. Both people must sign for the run to continue.
+
+Each path has its own link: `/demo.html?path=A` shows only the autonomous path and `/demo.html?path=B` only the human-signature path. `/demo.html` offers both.
 
 Each run charges the Blocksee account: one seal on Path A; one agreement and one seal on Path B.
 

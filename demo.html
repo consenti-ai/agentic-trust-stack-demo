@@ -19,7 +19,7 @@
   --l2: #6366F1; /* Consenti       */
   --l3: #F59E0B; /* Certisyn       */
   --l4: #EC4899; /* Blocksee       */
-  --l5: #10B981; /* PayPangea      */
+  --l5: #10B981; /* x402           */
 
   --sales:    #8B5CF6;
   --buy:      #0D9488;
@@ -240,7 +240,7 @@ body {
 .ev-body .warn { color: var(--l3); }
 .tag { display: inline-block; background: rgba(16,185,129,.1); color: var(--ok); border-radius: 3px; padding: 0 4px; font-size: 8.5px; }
 
-/* Certisyn scorecard */
+/* Run summary */
 .scorecard {
   margin: 0 10px 10px; border-radius: 8px; padding: 12px 14px; flex-shrink: 0;
   background: linear-gradient(135deg, rgba(245,158,11,.07), rgba(245,158,11,.02));
@@ -288,6 +288,8 @@ body {
   font-family: var(--font); box-shadow: 0 0 32px rgba(139,92,246,.3);
   transition: all .2s;
 }
+.run-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.run-btn.alt { background: transparent; border: 1px solid var(--l4); box-shadow: none; }
 .run-btn:hover { transform: translateY(-2px); box-shadow: 0 0 44px rgba(139,92,246,.45); }
 .ov-stack {
   display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--dim);
@@ -360,8 +362,8 @@ body {
   <div class="lyr" data-l="5" id="L5">
     <div class="lyr-bar"></div>
     <div class="lyr-icon">💳</div>
-    <div class="lyr-name">PayPangea</div>
-    <div class="lyr-role">USDC Settlement</div>
+    <div class="lyr-name">x402</div>
+    <div class="lyr-role">USDC Payment · Simulated</div>
     <div class="lyr-dot"></div>
   </div>
 </div>
@@ -387,15 +389,13 @@ body {
     <div class="log-hdr">Protocol Events</div>
     <div class="log-body" id="evts"></div>
     <div class="scorecard" id="scorecard">
-      <div class="sc-title">⚡ Certisyn Terminal Attestation</div>
-      <div class="sc-row"><span class="sc-k">TEE Attestation</span><span class="sc-v ok">✓ VERIFIED</span></div>
-      <div class="sc-row"><span class="sc-k">Code Provenance</span><span class="sc-v ok">✓ VERIFIED</span></div>
-      <div class="sc-row"><span class="sc-k">Consenti Protocol</span><span class="sc-v ok">✓ ENFORCED</span></div>
-      <div class="sc-row"><span class="sc-k">Agreement Anchor</span><span class="sc-v ok">✓ ON-CHAIN</span></div>
-      <div class="sc-row"><span class="sc-k">Payment</span><span class="sc-v ok">✓ SETTLED</span></div>
-      <div class="sc-row"><span class="sc-k">RC Score</span><span class="sc-v" style="color:#F59E0B">97 / 100</span></div>
-      <div class="sc-row"><span class="sc-k">Frameworks</span><span class="sc-v">ISO 27001 · SOC 2 · GDPR</span></div>
-      <div class="sc-url">certisyn.com/scorecard/blocksee-acme-2026-07-01-xk94f</div>
+      <div class="sc-title">Run Summary · written by this page</div>
+      <div class="sc-row"><span class="sc-k">TEE Attestation</span><span class="sc-v"></span></div>
+      <div class="sc-row"><span class="sc-k">Terms Gate</span><span class="sc-v"></span></div>
+      <div class="sc-row"><span class="sc-k">Acceptance</span><span class="sc-v"></span></div>
+      <div class="sc-row"><span class="sc-k">Certisyn TEE</span><span class="sc-v"></span></div>
+      <div class="sc-row"><span class="sc-k">Blocksee Record</span><span class="sc-v"></span></div>
+      <div class="sc-row"><span class="sc-k">x402 Payment</span><span class="sc-v"></span></div>
     </div>
   </div>
 
@@ -418,18 +418,21 @@ body {
 <div class="overlay" id="overlay">
   <div class="ov-title">Agent-to-Agent Commerce<br>with <span>Verified Trust</span></div>
   <div class="ov-sub">
-    Watch a buying agent purchase Blocksee Professional API access — executed inside a confidential TEE,
-    governed by open agreement protocol, independently attested by Certisyn. Every layer is verifiable by any third party.
+    Watch a buying agent purchase Blocksee Professional API access. Terms come first, the agent's authority
+    decides whether it may accept alone or must route for human signature, and payment over x402 is tied to the agreement.
   </div>
-  <button class="run-btn" onclick="startDemo()">▶&nbsp; Run Demo</button>
+  <div class="run-row">
+    <button class="run-btn" onclick="startDemo('A')">▶&nbsp; Path A · Agent has authority</button>
+    <button class="run-btn alt" onclick="startDemo('B')">▶&nbsp; Path B · Route for human signature</button>
+  </div>
   <div class="ov-stack">
-    <em>Secret Network</em><span>→</span><em>Consenti</em><span>→</span><em>Certisyn</em><span>→</span><em>Blocksee</em><span>→</span><em>PayPangea</em>
+    <em>Secret Network</em><span>→</span><em>Consenti</em><span>→</span><em>Certisyn</em><span>→</span><em>Blocksee</em><span>→</span><em>x402</em>
   </div>
 </div>
 
 <!-- Done Banner -->
 <div class="done hidden" id="doneBanner">
-  <span>✓ Transaction complete</span>
+  <span>Run finished</span>
   <span class="done-dur" id="doneDur"></span>
   <button class="rst" onclick="restart()">Restart</button>
 </div>
@@ -486,14 +489,21 @@ function startTimer() {
 function stopTimer() { clearInterval(tId); return ((Date.now()-tStart)/1000).toFixed(1)+'s'; }
 
 // ── Demo ──────────────────────────────────────────────────────
-// Layers 1, 3, 5 are narrated (TEE/Certisyn are intentionally simulated;
-// PayPangea settlement isn't wired up yet). Layers 2 and 4 make real
-// fetch() calls to the Consenti server running on this same origin.
-async function startDemo() {
+// Every step makes real fetch() calls to the server on this origin. The
+// seller is at /api and /.well-known; the buyer (Acme and its agents) is at
+// /acme. The one simulated part is the x402 settlement itself: no wallet
+// signs and nothing is broadcast.
+//   Path A: the agent's grant covers the price, so it accepts alone.
+//   Path B: the price exceeds the grant, so it routes for human signature.
+async function startDemo(path) {
+  const agent = path === 'B' ? 'limited' : 'full';
+  const agentName = 'Acme ProcureBot';
+  let teeOk = false, certisynOk = false;
+  sealOk = false;
   if (window.location.protocol === 'file:') {
     alert(
       'This page was opened directly as a file (file://...).\n\n' +
-      'Layers 2 and 4 make real network calls to the Consenti server, which only work when this page is loaded through that server.\n\n' +
+      'Every step makes real network calls to the Consenti server, which only work when this page is loaded through that server.\n\n' +
       'Start the server, then open:\nhttp://localhost:4090/demo.html'
     );
     return;
@@ -518,7 +528,8 @@ async function startDemo() {
   }
   if (cancelled) return;
 
-  if (attestation.available && attestation.valid) {
+  teeOk = Boolean(attestation.available && attestation.valid);
+  if (teeOk) {
     q('teeBadge').classList.add('on');
     const mrTd = attestation.mr_td ? attestation.mr_td.slice(0, 24) + '...' : 'unknown';
     const tlsFp = attestation.tls_fingerprint ? attestation.tls_fingerprint.slice(0, 24) + '...' : 'unknown';
@@ -560,81 +571,58 @@ async function startDemo() {
     );
   }
 
-  // ── 2. Buyer Arrives ──────────────────────────
+  // ── 2. Buyer arrives and hits the gate — LIVE ──
   await sleep(1200); if (cancelled) return;
   typing('bMsgs','bT1');
-
-  await sleep(1600); if (cancelled) return;
+  await sleep(1400); if (cancelled) return;
   rmTyping('bT1');
   msg('bMsgs','b',
-    'Acme ProcureBot initiating. Requesting Blocksee Professional API access for Acme Corp procurement workflow. Budget authorized: $60 USDC/month.'
+    `${agentName} initiating. Requesting Blocksee Professional API access for Acme Corp. Grant from Acme allows commitments up to $${path === 'A' ? '100' : '25'}.`
   );
-  ev(1,'Network · Discovery Request',
-    '<span class="hi">GET</span> /.well-known/agreements.json<br>'
-    +'<span class="hi">agent_id:</span> acme-procurebot-v2.1<br>'
-    +'<span class="hi">intent:</span> subscription_purchase<br>'
-    +'<span class="hi">chain:</span> polygon'
-  );
-
-  // ── 3. Consenti — LIVE, fetched from this server ──
-  await sleep(1400); if (cancelled) return;
-  layer(2); typing('sMsgs','sT2');
-
-  let disc;
-  try {
-    disc = await fetch('/.well-known/agreements.json').then(r => r.json());
-  } catch (e) {
-    rmTyping('sT2');
-    ev(2,'Consenti · ERROR', `Could not reach the Consenti server on this origin. Is server.js running? (${e.message})`);
-    return;
-  }
+  layer(2);
+  const gate = await api('POST', '/api/subscribe');
   if (cancelled) return;
-  rmTyping('sT2');
-  msg('sMsgs','s',
-    'Terms required before this transaction can proceed. Serving Consenti protocol response — HTTP 409 Agreement Required.'
+  ev(2,'Consenti · Gate (LIVE)',
+    `<span class="hi">POST</span> /api/subscribe<br>`
+    +`<span class="warn">HTTP ${gate.status} ${gate.body.error}</span><br>`
+    +`<span class="hi">terms_hash:</span> ${short(gate.body.terms_hash)}<br>`
+    +`<span class="hi">acceptance_endpoint:</span> ${new URL(gate.body.acceptance_endpoint).pathname}`
   );
-  ev(2,'Consenti · Discovery (LIVE)',
-    '<span class="warn">HTTP/1.1 409 Agreement Required</span><br>'
-    +`<span class="hi">protocol:</span> ${disc.protocol}<br>`
-    +`<span class="hi">agreement_ref:</span> ${disc.agreement_ref}<br>`
-    +`<span class="hi">agreement_hash:</span> ${disc.agreement_hash}<br>`
-    +`<span class="hi">commit_endpoint:</span> ${disc.commit_endpoint}<br>`
-    +`<span class="hi">required:</span> ${disc.applies_to.required} · <span class="hi">negotiable:</span> ${disc.applies_to.negotiable}`
-  );
+  msg('sMsgs','s','Terms must be accepted before this transaction can proceed. HTTP 409 Agreement Required, with the terms location and hash.');
 
-  await sleep(1100); if (cancelled) return;
-  msg('bMsgs','b','Received 409. Fetching Blocksee API Terms from Consenti discovery endpoint. Evaluating against Acme Corp principal authorization scope...');
-
-  // Real email required — Blocksee's spam filters silently drop invites
-  // sent to fake/nonexistent domains (e.g. acmecorp.com). This is Joel's
-  // real address at Certisyn, since their agent is the actual counterparty.
-  const REAL_PARTY_EMAIL = 'jhillier@certisyn.com';
-
-  const blockedRes = await fetch('/api/subscribe', { method: 'POST', headers: { 'X-Party-Email': REAL_PARTY_EMAIL } });
-  if (blockedRes.status === 409) {
-    ev(2,'Consenti · Blocked Attempt (LIVE)', `<span class="warn">HTTP ${blockedRes.status} agreement_required</span> — no prior commitment on file`);
-  } else {
-    ev(2,'Consenti · Blocked Attempt (LIVE)', `<span class="hi">HTTP ${blockedRes.status}</span> — this party already committed on this server during an earlier run; nothing to block this time`);
+  // ── 3. Discovery and the buyer's own authority check — LIVE ──
+  // The agent fetches the directory and the terms itself, verifies the hash
+  // of the bytes it received, then tests the terms against its grant.
+  await sleep(1300); if (cancelled) return;
+  typing('bMsgs','bT2');
+  const evaluation = (await api('POST', '/acme/agent/evaluate', {
+    agent, directory_url: location.origin + '/.well-known/agreements.json', action: 'subscription_purchase'
+  })).body;
+  await sleep(900); if (cancelled) return;
+  rmTyping('bT2');
+  if (!evaluation.terms_ref) {
+    ev(2,'Consenti · Discovery FAILED', `<span class="warn">${evaluation.reason || 'unknown error'}</span>`);
+    return finish();
   }
-
-  await sleep(700); if (cancelled) return;
-  const commitRes = await fetch('/api/agreements/commit', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ agreement_hash: disc.agreement_hash, party: { name: 'Acme Corp (ProcureBot)', email: REAL_PARTY_EMAIL } }),
-  });
-  const commitData = await commitRes.json();
-  if (!commitRes.ok) {
-    ev(2,'Consenti · Commit FAILED', `<span class="warn">HTTP ${commitRes.status}</span> ${commitData.detail || commitData.error || 'unknown error'}`);
-    return;
-  }
-  ev(2,'Consenti · Commit Accepted (LIVE)',
-    `<span class="ok">HTTP ${commitRes.status}</span> real Blocksee agreement created synchronously<br>`
-    +`<span class="hi">agr_id:</span> ${commitData.blocksee_agreement.id}`
+  const c = evaluation.checks;
+  ev(2,'Consenti · Discovery + Hash Check (LIVE)',
+    `<span class="hi">GET</span> /.well-known/agreements.json → 200<br>`
+    +`<span class="hi">GET</span> ${new URL(evaluation.terms_ref.terms_url).pathname} → 200<br>`
+    +`<span class="ok">sha256(terms) == terms_hash ✓</span><br>`
+    +`<span class="hi">terms:</span> ${evaluation.terms_ref.terms_title} ${evaluation.terms_ref.terms_version}`
   );
-
-  const retryRes = await fetch('/api/subscribe', { method: 'POST', headers: { 'X-Party-Email': REAL_PARTY_EMAIL } });
-  ev(2,'Consenti · Unblocked (LIVE)', `<span class="ok">HTTP ${retryRes.status} allowed</span> — prior agreement commitment verified`);
+  ev(2,"Authority · Agent's Own Check (LIVE)",
+    `<span class="hi">price:</span> $${evaluation.commitment_value.amount} · <span class="hi">grant max_value:</span> $${evaluation.max_value.amount}<br>`
+    +mark(c.grant_in_force, 'grant in force')+'<br>'
+    +mark(c.counterparty_listed, 'counterparty listed')+'<br>'
+    +mark(c.within_max_value, 'within max_value')+'<br>'
+    +mark(c.within_aggregate_cap, 'within aggregate cap')+'<br>'
+    +`<span class="hi">decision:</span> ${evaluation.decision} (${evaluation.authority_status})`
+  );
+  msg('bMsgs','b', evaluation.decision === 'accept'
+    ? 'Fetched the terms and verified their hash. The price is inside the limits Acme signed, so I may accept these terms without a person.'
+    : `Fetched the terms and verified their hash. ${evaluation.reason} I am not allowed to accept these terms myself. Routing the agreement for human signature through the service Acme named in my grant.`
+  );
 
   // ── 4. Certisyn Verification — LIVE (their own TEE) ───────────
   // /api/attestation/certisyn checks Certisyn's real SecretVM deployment,
@@ -655,7 +643,8 @@ async function startDemo() {
   }
   if (cancelled) return;
 
-  if (certisynAttestation.available && certisynAttestation.valid) {
+  certisynOk = Boolean(certisynAttestation.available && certisynAttestation.valid);
+  if (certisynOk) {
     const wl = certisynAttestation.workload || {};
     ev(3,'Certisyn · Own TEE Attestation (LIVE)',
       `<span class="hi">platform:</span> ${certisynAttestation.platform}<br>`
@@ -679,153 +668,203 @@ async function startDemo() {
     );
   }
 
-  // ── 5. Blocksee Agreement — LIVE, fully autonomous ──
-  // The real PDF + REST call already happened inside the commit request
-  // above (server generates the PDF and POSTs it to Blocksee's API
-  // directly). No relay or polling needed — just narrate using the real
-  // result we already have.
-  await sleep(1500); if (cancelled) return;
-  layer(4); typing('bMsgs','bT2');
 
-  await sleep(1500); if (cancelled) return;
-  rmTyping('bT2');
-  msg('bMsgs','b',
-    'Signing Blocksee Professional API Terms under UETA §14...'
-  );
+  let agreementId = null, agreementHash = null, record = null;
 
-  typing('sMsgs','sT3');
-  await sleep(900); if (cancelled) return;
-  rmTyping('sT3');
-  const ba = commitData.blocksee_agreement;
-  const network = commitData.blocksee_network || 'Ethereum';
-  ev(4,'Blocksee · Agreement Created (LIVE)',
-    '<span class="hi">fn:</span> POST /api/v1/agreements (real PDF, multipart)<br>'
-    +`<span class="hi">agr_id:</span> ${ba.id}<br>`
-    +`<span class="hi">uuid:</span> ${ba.uuid}<br>`
-    +(ba.blockchain_tx_hash
-      ? `<span class="hi">anchor_tx:</span> ${ba.blockchain_tx_hash}<br><span class="ok">chain: CONFIRMED ✓ (${network})</span>`
-      : `<span class="hi">anchor:</span> document hash submitted to ${network}; the transaction confirms within a few minutes`)
-  );
-  msg('sMsgs','s',
-    `Agreement created; its hash is being anchored on ${network}. agr_${ba.id} is hash-sealed, but not yet legally binding — it becomes an executed commitment under UETA §14 and ESIGN only once both parties actually sign. Real signing-link emails were sent to both parties; awaiting their signatures now.`
-  );
-
-  // ── 6. Payment — gated on real signature status, LIVE-WATCHED until
-  // resolved. Consenti (Layer 2) gates whether a party may ATTEMPT a
-  // transaction, by terms acceptance — a separate concern from whether the
-  // AGREEMENT is fully executed. That gate belongs here: the real
-  // payment-watch poller checks Blocksee for full signature and only then
-  // calls PayPangea. This step now genuinely WAITS for that to happen
-  // (polling every 10s) instead of narrating a fixed outcome and moving on
-  // — the demo stays open until both parties have actually signed and
-  // settlement has actually been attempted, however long that takes.
-  await sleep(1500); if (cancelled) return;
-  layer(5);
-
-  async function checkPayment() {
-    try {
-      const pollRes = await fetch('/api/payments/poll-now', { method: 'POST' });
-      const pollData = await pollRes.json();
-      return (pollData.watched || []).find(w => w.agreement_id === ba.id) || null;
-    } catch (e) {
-      return null;
+  if (evaluation.decision === 'accept') {
+    // ── 5A. Agent accepts alone — LIVE ──
+    // The agent signs an acceptance record; the seller verifies the
+    // signature, the grant, revocation and scope, then seals the record's
+    // hash through Blocksee.
+    await sleep(1300); if (cancelled) return;
+    const signed = (await api('POST', '/acme/agent/accept', { agent, terms_ref: evaluation.terms_ref, publisher: evaluation.publisher })).body;
+    const accepted = await api('POST', '/api/agreements/accept', signed.record);
+    if (cancelled) return;
+    if (accepted.status !== 201) {
+      ev(2,'Consenti · Acceptance REFUSED', `<span class="warn">HTTP ${accepted.status} ${accepted.body.error}</span><br>${stepList(accepted.body.authority_check && accepted.body.authority_check.steps)}`);
+      return finish();
     }
-  }
-
-  let paymentStatus = await checkPayment();
-
-  if (!paymentStatus) {
-    ev(5,'PayPangea · Payment Gate',
-      '<span class="warn">Could not reach the payment-status endpoint.</span><br>'
-      +'This deployment may be running older code without the payment-watch poller.'
+    agreementId = accepted.body.agreement_id; agreementHash = accepted.body.agreement_hash; record = signed.record;
+    ev(2,'Consenti · Signed Acceptance Accepted (LIVE)',
+      `<span class="ok">HTTP 201</span> agreement_id ${agreementId}<br>`
+      +`<span class="hi">agreement_hash:</span> ${short(agreementHash)}<br>`
+      +`<span class="hi">authority.status:</span> ${signed.record.authority.status}<br>`
+      +`<span class="hi">seller's authority check:</span> ${accepted.body.authority_check.result}<br>`
+      +stepList(accepted.body.authority_check.steps)
     );
-    msg('bMsgs','b',
-      'Payment step pending. PayPangea settlement is not yet wired up here — Professional access is not active until that\'s resolved.'
-    );
+    msg('sMsgs','s','Acceptance record received. Agent signature, Acme\'s grant, revocation status and scope all verified. No human signature is needed on this path.');
+    await sleep(1200); if (cancelled) return;
+    layer(4);
+    showSeal(accepted.body.anchoring, 'No signing ceremony on this path. Blocksee records the acceptance: its hash is sealed and listed under Sealed Documents.');
   } else {
-    const gateCard = ev(5,'PayPangea · Payment Gate (LIVE)', '');
-    const gateBody = gateCard.querySelector('.ev-body');
-    function renderGate(ps, note) {
-      const sigNote = ps.status === 'action_required' ? 'not yet signed by either party' : `status: ${ps.status}`;
-      gateBody.innerHTML =
-        `<span class="hi">agr_id:</span> ${ps.agreement_id}<br>`
-        +`<span class="hi">signature status:</span> ${sigNote}<br>`
-        +`<span class="warn">payment_attempted:</span> ${ps.payment_attempted}<br>`
-        +'Real background poller checks Blocksee every 60s and only calls PayPangea once <b>both</b> parties have signed — this is the live gate, not a script.'
-        +(note ? `<br><span class="hi">${note}</span>` : '');
+    // ── 5B. Route for human signature — LIVE ──
+    // The agent sends a signature request instead of an acceptance. The
+    // seller creates a Blocksee agreement that names the terms hash, and the
+    // gate stays closed until both parties have signed.
+    await sleep(1300); if (cancelled) return;
+    const request = (await api('POST', '/acme/agent/signature-request', { agent, terms_ref: evaluation.terms_ref, reason: evaluation.reason })).body;
+    const routed = await api('POST', '/api/agreements/accept', request);
+    if (cancelled) return;
+    if (routed.status !== 202) {
+      ev(2,'Signature Routing · FAILED', `<span class="warn">HTTP ${routed.status} ${routed.body.error}</span><br>${routed.body.detail || ''}`);
+      return finish();
     }
-    renderGate(paymentStatus);
-    msg('bMsgs','b',
-      `Payment correctly withheld — agr_${ba.id} requires both signatures before settlement is attempted. Watching live now — this will update automatically the moment both parties sign, however long that takes.`
+    const tb = routed.body.terms_binding;
+    ev(2,'Signature Routing · Request Accepted (LIVE)',
+      `<span class="ok">HTTP 202</span> ${routed.body.pending_id}<br>`
+      +`<span class="hi">mode:</span> human_acceptance<br>`
+      +`<span class="hi">service:</span> blocksee`
     );
+    layer(4);
+    ev(4,'Blocksee · Agreement Sent for Signature (LIVE)',
+      `<span class="hi">agreement:</span> agr_${tb.service_agreement_id}<br>`
+      +`<span class="hi">terms_hash in PDF:</span> ${short(tb.terms_hash)}<br>`
+      +`<span class="hi">rendering_hash:</span> ${short(tb.rendering_hash)}<br>`
+      +`<span class="hi">network:</span> ${routed.body.service_network}`
+    );
+    msg('sMsgs','s',`Signature request received. Blocksee agreement agr_${tb.service_agreement_id} created from the published terms and emailed to both parties. Nothing proceeds until both have signed.`);
 
-    let checks = 0;
-    while (!cancelled && !paymentStatus.payment_attempted) {
-      await sleep(10000); if (cancelled) return;
-      const fresh = await checkPayment();
-      if (!fresh) continue;
-      paymentStatus = fresh;
-      checks++;
-      if (!paymentStatus.payment_attempted) {
-        renderGate(paymentStatus, `still watching... (live-checked ${checks}× so far)`);
-      }
+    const closed = await api('POST', '/api/subscribe', null, { 'X-Pending-Id': routed.body.pending_id });
+    ev(2,'Consenti · Gate Still Closed (LIVE)', `<span class="warn">HTTP ${closed.status} ${closed.body.error}</span>`);
+
+    const waitCard = ev(4,'Blocksee · Waiting for Signatures (LIVE)', '');
+    let status = routed.body;
+    while (!cancelled && status.status === 'signatures_pending') {
+      const signers = (status.signers || []).map(s => `${s.signed ? '<span class="ok">✓</span>' : '○'} ${s.name}`).join('<br>');
+      waitCard.querySelector('.ev-body').innerHTML = `${signers}<br><span class="hi">last checked:</span> ${ts()}<br>Sign from the emailed links; this checks every 10 seconds.`;
+      await sleep(10000);
+      status = (await api('GET', '/api/agreements/pending/' + routed.body.pending_id)).body;
     }
     if (cancelled) return;
-
-    const pr = paymentStatus.payment_result || {};
-    if (pr.success) {
-      ev(5,'PayPangea · Payment Request Created (LIVE)',
-        '<span class="ok">Real payment link generated — not scripted.</span><br>'
-        +(pr.payment_url ? `<span class="hi">payment_url:</span> ${pr.payment_url}<br>` : '')
-        +'A payment can now be made via this link. This demo does not verify on-chain settlement — no webhook or status check confirms the buyer has actually paid it.'
-      );
-      msg('bMsgs','b',
-        `Both parties have now signed agr_${ba.id}. The background poller detected it and PayPangea created a real, payable checkout link automatically. A payment can now be made — this demo does not yet confirm whether it has been.`
-      );
-    } else {
-      ev(5,'PayPangea · Settlement Attempted (LIVE)',
-        '<span class="warn">Both parties signed; the payment call itself failed.</span><br>'
-        +`<span class="hi">error:</span> ${pr.error || 'unknown'}`
-      );
-      msg('bMsgs','b',
-        `Both parties have now signed agr_${ba.id}. The poller correctly detected it and triggered a real PayPangea call — signature detection and triggering worked exactly as designed. Settlement itself returned an error: ${pr.error || 'unknown'}.`
-      );
+    if (status.status !== 'accepted') {
+      waitCard.querySelector('.ev-body').innerHTML = `<span class="warn">${status.status}</span>`;
+      return finish();
     }
+    waitCard.querySelector('.ev-body').innerHTML = (status.signers || []).map(s => `<span class="ok">✓</span> ${s.name}`).join('<br>');
+    agreementId = status.agreement_id; agreementHash = status.agreement_hash;
+    record = (await api('GET', '/api/agreements/' + agreementId)).body.record;
+    ev(2,'Consenti · Human Acceptance Recorded (LIVE)',
+      `<span class="hi">agreement_id:</span> ${agreementId}<br>`
+      +`<span class="hi">acceptor_type:</span> human<br>`
+      +`<span class="hi">agreement_hash:</span> ${short(agreementHash)}<br>`
+      +`<span class="hi">attested_by:</span> service (Blocksee vouches that they signed)`
+    );
+    showSeal(status.anchoring, 'Both parties signed. The acceptance record names the person as acceptor and the agent only as the router.');
+    msg('bMsgs','b','A person at Acme has signed. The agreement is theirs, not mine; I am recorded as having routed it.');
   }
 
-  // ── 7. Certisyn Terminal Scorecard — reflects the REAL final outcome ──
+  // ── 6. Payment over x402, bound to the agreement — LIVE logic, SIMULATED settlement ──
   await sleep(1500); if (cancelled) return;
-  q('scorecard').classList.add('show');
-  const paymentOk = paymentStatus && paymentStatus.payment_result && paymentStatus.payment_result.success;
-  const paymentDone = paymentStatus && paymentStatus.payment_attempted;
-  q('scorecard').querySelectorAll('.sc-row').forEach(row => {
-    if (row.querySelector('.sc-k').textContent.trim() === 'Payment') {
-      const v = row.querySelector('.sc-v');
-      if (paymentOk) {
-        v.textContent = '✓ REQUESTED';
-        v.classList.add('ok');
-      } else if (paymentDone) {
-        v.textContent = '✗ FAILED';
-        v.classList.remove('ok');
-      } else {
-        v.textContent = '⏭ PENDING';
-        v.classList.remove('ok');
-      }
-    }
-  });
-  ev(3,'Certisyn · Terminal Scorecard',
-    paymentOk
-      ? 'All 5 trust layers verified — every layer against live systems, not scripted text. A real, payable PayPangea link was generated; on-chain settlement is not verified by this demo.'
-      : '4 of 5 trust layers verified — Consenti and Blocksee against live systems, not scripted text. Payment request ' + (paymentDone ? 'attempted and failed — see error above.' : 'pending real signatures, not blocked by a broken integration.')
+  layer(5);
+  const challenge = await api('POST', '/api/subscribe', null, { 'X-Agreement-Id': agreementId });
+  if (cancelled) return;
+  const offer = challenge.body.accepts[0];
+  const policy = challenge.body.extensions.consenti.info.acceptance_policy;
+  ev(5,'x402 · PaymentRequired (LIVE)',
+    `<span class="warn">HTTP ${challenge.status}</span> x402Version ${challenge.body.x402Version}<br>`
+    +`<span class="hi">amount:</span> ${Number(offer.amount)/1e6} USDC on ${offer.network}<br>`
+    +`<span class="hi">consenti extension:</span> terms_hash ${short(challenge.body.extensions.consenti.info.terms_ref.terms_hash)}<br>`
+    +`<span class="hi">acceptance_policy:</span> ${policy.levels.map(l => (l.up_to ? '≤$'+Number(l.up_to.amount) : 'above')+' '+l.minimum_status).join(' · ')}`
   );
-  msg('bMsgs','b',
-    paymentOk
-      ? 'Certisyn terminal attestation complete. All five layers verified against live systems, including a real PayPangea payment link — actual settlement is not tracked by this demo.'
-      : 'Certisyn terminal attestation complete. Consenti and Blocksee layers verified against live systems.' + (paymentDone ? ' Payment was attempted and failed.' : ' Payment ready to be requested automatically once both parties sign.')
-  );
+  msg('sMsgs','s','Terms are accepted, so the 409 is cleared. Payment is owed: HTTP 402 with x402 payment requirements and the Consenti binding extension.');
 
-  // ── 8. Complete ────────────────────────────────
+  await sleep(1300); if (cancelled) return;
+  const payload = (await api('POST', '/acme/agent/pay', { agent, payment_required: challenge.body, record, agreement_hash: agreementHash })).body;
+  ev(5,'x402 Binding · PaymentPayload Built (LIVE)',
+    `<span class="hi">nonce</span> = SHA-256(binding ‖ agreement_hash ‖ salt ‖ seq)<br>`
+    +`<span class="hi">nonce:</span> ${short(payload.payload.authorization.nonce)}<br>`
+    +`<span class="hi">acceptance record:</span> inline<br>`
+    +`<span class="warn">wallet signature: simulated</span>`
+  );
+  msg('bMsgs','b','Paying over x402. The payment nonce is derived from the agreement hash, so this payment can only be the payment for this agreement.');
+
+  await sleep(1300); if (cancelled) return;
+  const paid = await api('POST', '/api/subscribe', null, { 'X-Agreement-Id': agreementId, 'PAYMENT-SIGNATURE': btoa(JSON.stringify(payload)) });
+  if (cancelled) return;
+  const sellerCheck = paid.status === 200 ? paid.body.settlement.extensions.consenti.info.seller_check : paid.body.seller_check;
+  ev(5,'x402 Binding · Seller Check Before Settlement (LIVE)',
+    `<span class="hi">result:</span> ${sellerCheck ? sellerCheck.result : 'n/a'}<br>${stepList(sellerCheck && sellerCheck.steps)}`
+  );
+  const paymentOk = paid.status === 200;
+  if (paymentOk) {
+    ev(5,'x402 · Settlement (SIMULATED)',
+      `<span class="ok">HTTP 200</span> access allowed<br>`
+      +`<span class="warn">No funds moved and nothing was broadcast.</span><br>`
+      +`<span class="hi">placeholder tx:</span> ${short(paid.body.settlement.transaction)}<br>`
+      +`With a real settlement, its block time would be the trusted time that closes the commitment window.`
+    );
+    msg('sMsgs','s','Seller check passed on every step. Settlement is simulated in this demo; Professional API access is active.');
+  } else {
+    ev(5,'x402 · Not Settled', `<span class="warn">HTTP ${paid.status}</span> ${paid.body.error || ''}`);
+  }
+
+  // ── 7. Run summary — written by this page from the results above ──
   await sleep(1200); if (cancelled) return;
+  const rows = {
+    'TEE Attestation': teeOk ? ['✓ VERIFIED', true] : ['NARRATED', false],
+    'Terms Gate': ['✓ ENFORCED', true],
+    'Acceptance': evaluation.decision === 'accept' ? ['✓ AGENT, WITHIN GRANT', true] : ['✓ HUMAN SIGNATURES', true],
+    'Certisyn TEE': certisynOk ? ['✓ VERIFIED', true] : ['NOT CONFIRMED', false],
+    'Blocksee Record': sealOk ? ['✓ SEALED', true] : ['✗ SEAL FAILED', false],
+    'x402 Payment': paymentOk ? ['SIMULATED', false] : ['✗ NOT SETTLED', false],
+  };
+  q('scorecard').querySelectorAll('.sc-row').forEach(row => {
+    const r = rows[row.querySelector('.sc-k').textContent.trim()];
+    if (!r) return;
+    const v = row.querySelector('.sc-v');
+    v.textContent = r[0];
+    v.classList.toggle('ok', r[1]);
+  });
+  q('scorecard').classList.add('show');
+
+  return finish();
+}
+
+// ── Helpers for the run ───────────────────────────────────────
+let sealOk = false;
+
+async function api(method, route, body, headers) {
+  const res = await fetch(route, {
+    method,
+    headers: Object.assign(body ? { 'Content-Type': 'application/json' } : {}, headers || {}),
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let data = {};
+  try { data = await res.json(); } catch (e) { /* empty body */ }
+  return { status: res.status, body: data, headers: res.headers };
+}
+
+const short = h => { const s = String(h || ''); return s.length > 30 ? s.slice(0, 22) + '…' + s.slice(-6) : s; };
+const mark = (ok, label) => ok ? `<span class="ok">✓ ${label}</span>` : `<span class="warn">✗ ${label}</span>`;
+
+function stepList(steps) {
+  if (!steps) return '';
+  return Object.keys(steps).map(k => {
+    const v = steps[k];
+    const cls = v === 'pass' ? 'ok' : (v === 'fail' || v === 'unknown') ? 'warn' : 'hi';
+    return `<span class="${cls}">${k}: ${v}</span>`;
+  }).join('<br>');
+}
+
+function showSeal(anchoring, note) {
+  sealOk = anchoring && anchoring.status !== 'seal_failed';
+  if (sealOk) {
+    ev(4,'Blocksee · Acceptance Sealed (LIVE)',
+      `<span class="hi">sealed hash:</span> ${short(anchoring.agreement_hash)}<br>`
+      +`<span class="hi">seal:</span> ${anchoring.seal_uuid}<br>`
+      +`<span class="hi">anchor:</span> ${anchoring.status} on ${anchoring.chain_id}<br>`
+      +note
+    );
+  } else {
+    ev(4,'Blocksee · Seal FAILED',
+      `<span class="warn">${anchoring ? anchoring.error : 'no response'}</span><br>`
+      +'The acceptance stands between the parties, but it is not yet recorded or anchored through Blocksee.'
+    );
+  }
+}
+
+function finish() {
+  if (cancelled) return;
   const dur = stopTimer();
   const b = q('doneBanner');
   q('doneDur').textContent = dur;

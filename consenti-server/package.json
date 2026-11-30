@@ -1,5 +1,12 @@
 {
+  "name": "consenti-demo-server",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/e2e.js"
+  },
   "dependencies": {
+    "@consenti-ai/verifier": "^0.1.2",
     "pdfkit": "^0.19.1",
     "secretvm-verify": "^0.12.0"
   }

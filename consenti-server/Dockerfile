@@ -10,7 +10,7 @@ WORKDIR /app
 COPY consenti-server/package.json consenti-server/package-lock.json ./
 RUN npm ci --production
 
-COPY consenti-server/server.js consenti-server/pdf.js ./
+COPY consenti-server/*.js ./
 COPY demo.html /demo.html
 
 EXPOSE 3000

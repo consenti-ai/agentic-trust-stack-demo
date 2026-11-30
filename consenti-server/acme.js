@@ -246,9 +246,10 @@ function createAcme({ fetchRef, signer, blockseeApiBase }) {
   // Signed and regenerated on every request, so `updated_at` means "accurate
   // as of now" (v0.3 Appendix A.2). Nothing is revoked in the demo.
   async function revocationList(origin) {
+    // Field names follow schemas/revocation-list-v0.2.json in the protocol
+    // repository; the reference verifier reports any other shape as unknown.
     return lib.signObject({
-      type: 'consenti/revocation-list/v0.2',
-      principal: principalDid(origin),
+      protocol_version: 'consenti/authorization/v0.2',
       updated_at: new Date().toISOString(),
       revoked: [],
     }, principalKey.privateKey, `${principalDid(origin)}#key-1`);

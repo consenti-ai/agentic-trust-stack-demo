@@ -7,7 +7,7 @@ const PDFDocument = require('pdfkit');
 
 const PAGE_SIZE = 'LETTER'; // 612 x 792 pt
 
-function renderAgreementPdf({ title, recital, clauses, parties }) {
+function renderAgreementPdf({ title, recital, clauses, parties, termsRef }) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: PAGE_SIZE, margins: { top: 72, bottom: 72, left: 72, right: 72 } });
     const chunks = [];
@@ -36,6 +36,18 @@ function renderAgreementPdf({ title, recital, clauses, parties }) {
       doc.font('Helvetica').fontSize(11).text(clause.text, { align: 'justify' });
       doc.moveDown(0.8);
     });
+
+    // Join this signed rendering to the Consenti terms document it was
+    // generated from, so the signed PDF and the acceptance record name the
+    // same terms.
+    if (termsRef) {
+      doc.moveDown(0.6);
+      doc.font('Helvetica-Bold').fontSize(9).text('Terms reference');
+      doc.font('Helvetica').fontSize(9).text(
+        `This document is a rendering of the terms published at ${termsRef.terms_url}. ` +
+        `Consenti terms hash: ${termsRef.terms_hash}`
+      );
+    }
 
     doc.moveDown(1.5);
 

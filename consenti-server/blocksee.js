@@ -82,6 +82,16 @@ const sealHash = (hash, name) => call('POST', '/api/v1/verifications/seal', {
   json: { file_hash: lib.stripPrefix(hash), name, file_type: 'application/json' },
 });
 
+// Stored seal: Blocksee hashes the uploaded file, keeps a copy the account
+// owner can open or download, and anchors the file's hash. Blocksee accepts
+// PDF, image, Word and Excel uploads here; text, Markdown and JSON are
+// refused, which is why the receipt is a PDF.
+function sealFile(buffer, name) {
+  const form = new FormData();
+  form.append('file', new Blob([buffer], { type: 'application/pdf' }), name);
+  return call('POST', '/api/v1/verifications/seal', { form });
+}
+
 // Public lookup; reports the Ethereum transaction once the anchor confirms.
 async function verifyHash(hash) {
   const response = await fetch(`${API_BASE}/api/v1/verify/hash`, {
@@ -90,4 +100,4 @@ async function verifyHash(hash) {
   return response.json().catch(() => ({}));
 }
 
-module.exports = { API_BASE, API_KEY, IS_PRODUCTION, NETWORK, CHAIN_ID, createAgreementForSignature, getAgreement, sealHash, verifyHash };
+module.exports = { API_BASE, API_KEY, IS_PRODUCTION, NETWORK, CHAIN_ID, createAgreementForSignature, getAgreement, sealHash, sealFile, verifyHash };

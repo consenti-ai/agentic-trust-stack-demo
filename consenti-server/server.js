@@ -33,6 +33,7 @@ const x402 = require('./x402');
 const blocksee = require('./blocksee');
 const { createAcme } = require('./acme');
 const { createAuthorityChecker } = require('./authority');
+const { renderReceiptPdf } = require('./pdf');
 
 const PORT = Number(process.env.PORT || 4090);
 const POLL_INTERVAL_MS = Number(process.env.BLOCKSEE_POLL_MS || 60 * 1000);
@@ -173,20 +174,86 @@ function agreementRequired(origin, action) {
 }
 
 // ── Blocksee recording ───────────────────────────────────────────────────
-// Seal an acceptance record's agreement_hash through Blocksee. Acceptance is
-// valid between the parties while anchoring is pending or if sealing fails;
-// the result says which happened.
-async function sealAcceptance(agreementId, agreementHash) {
+// Record an acceptance in Blocksee. Acceptance is valid between the parties
+// while anchoring is pending or if sealing fails; the result says which
+// happened.
+//
+// BLOCKSEE_SEAL_MODE=receipt (default): Blocksee stores a readable PDF receipt
+// naming the terms, the acceptor, the authority and the agreement hash, and
+// anchors the receipt's hash. Someone opening the seal can see what was
+// accepted. The anchored hash is then the receipt's, which contains the
+// agreement hash; it is not the agreement hash itself.
+// BLOCKSEE_SEAL_MODE=hash: Blocksee anchors the agreement hash alone and
+// stores nothing (zero custody). Nothing can be opened from the seal.
+// If the receipt upload fails, the hash-only seal is tried before giving up.
+const SEAL_MODE = process.env.BLOCKSEE_SEAL_MODE === 'hash' ? 'hash' : 'receipt';
+
+function receiptSections(origin, record, agreementHash, authorityCheck) {
+  const routing = record.extensions?.['consenti/signature-routing/v0.1'];
+  const who = record.acceptor.acceptor_type === 'agent'
+    ? [['Accepted by', 'An AI agent, acting alone under a grant from its principal'], ['Agent', record.acceptor.identifier.value]]
+    : [['Accepted by', 'A person, by signature'], ['Signer', record.acceptor.identifier.value]];
+  const authority = record.acceptor.acceptor_type === 'agent'
+    ? [
+      ['Status', record.authority?.status || 'not stated'],
+      ['Grant', record.authority?.grant?.ref || 'none'],
+      ['Grant hash', record.authority?.grant?.grant_hash || 'none'],
+      ['Seller\'s authority check', authorityCheck ? authorityCheck.result : 'not run'],
+    ]
+    : [
+      ['Status', 'No agent authority asserted. The agent routed the agreement for human signature.'],
+      ['Reason for routing', routing?.routed_by?.reason || 'not stated'],
+      ['Signed through', `${routing?.completion?.service || 'agreements service'}, agreement ${routing?.completion?.service_agreement_uuid || 'not stated'}`],
+      ['Signed document hash', routing?.completion?.rendering_hash || 'not stated'],
+      ['Signatures attested by', routing?.completion?.attested_by || 'not stated'],
+    ];
+  return [
+    { heading: 'What was accepted', rows: [
+      ['Terms', `${TERMS.title} ${TERMS.version}`],
+      ['Published at', origin + TERMS_PATH],
+      ['Terms hash', TERMS_HASH],
+      ['Price', `${lib.money(TERMS.pricing)} ${TERMS.pricing.currency} per month`],
+    ] },
+    { heading: 'Who accepted', rows: [...who, ['Accepted at', record.acceptor.accepted_at]] },
+    { heading: 'Authority', rows: authority },
+    { heading: 'The record', rows: [
+      ['Agreement ID', record.agreement_id],
+      ['Agreement hash', agreementHash],
+      ['Seller', new URL(origin).host],
+    ] },
+  ];
+}
+
+async function sealAcceptance(origin, record, agreementHash, authorityCheck) {
+  const base = { method: 'evm', chain_id: blocksee.CHAIN_ID, agreement_hash: agreementHash, provider: 'blocksee' };
+  const done = (seal, extra) => ({
+    ...base, ...extra,
+    transaction_ref: seal.blockchain_tx_hash || null, anchored_at: null,
+    seal_uuid: seal.uuid, sealed_at: seal.sealed_at,
+    status: seal.blockchain_tx_hash ? 'anchored' : 'queued',
+  });
+  let receiptError = null;
+  if (SEAL_MODE === 'receipt') {
+    try {
+      const pdf = await renderReceiptPdf({
+        title: 'Terms acceptance receipt',
+        subtitle: `${TERMS.title} ${TERMS.version}, accepted ${record.acceptor.accepted_at}`,
+        sections: receiptSections(origin, record, agreementHash, authorityCheck),
+        terms: TERMS,
+        footer: 'This receipt is a rendering for people, produced by the seller. The agreement hash above is what the Consenti verifier checks against the acceptance record. Demo data: the terms are sample text that counsel has not reviewed, and payment settlement in this demo is simulated.',
+      });
+      const receiptHash = 'sha256:' + lib.sha256Hex(pdf);
+      const seal = await blocksee.sealFile(pdf, `consenti-acceptance-${record.agreement_id}.pdf`);
+      return done(seal, { sealed: 'receipt', sealed_hash: receiptHash, file_stored: true });
+    } catch (err) {
+      receiptError = err.message;
+    }
+  }
   try {
-    const seal = await blocksee.sealHash(agreementHash, `consenti-acceptance-${agreementId}.json`);
-    return {
-      method: 'evm', chain_id: blocksee.CHAIN_ID, agreement_hash: agreementHash,
-      transaction_ref: seal.blockchain_tx_hash || null, anchored_at: null,
-      provider: 'blocksee', seal_uuid: seal.uuid, sealed_at: seal.sealed_at,
-      status: seal.blockchain_tx_hash ? 'anchored' : 'queued',
-    };
+    const seal = await blocksee.sealHash(agreementHash, `consenti-acceptance-${record.agreement_id}.json`);
+    return done(seal, { sealed: 'agreement_hash', sealed_hash: agreementHash, file_stored: false, ...(receiptError ? { receipt_error: receiptError } : {}) });
   } catch (err) {
-    return { method: 'none', agreement_hash: agreementHash, provider: 'blocksee', status: 'seal_failed', error: err.message };
+    return { method: 'none', agreement_hash: agreementHash, provider: 'blocksee', status: 'seal_failed', error: err.message, ...(receiptError ? { receipt_error: receiptError } : {}) };
   }
 }
 
@@ -223,7 +290,7 @@ async function acceptRecord(origin, record) {
   }
 
   const agreementHash = 'sha256:' + v.computeAgreementHash(record);
-  const anchoring = await sealAcceptance(record.agreement_id, agreementHash);
+  const anchoring = await sealAcceptance(origin, record, agreementHash, authorityReport);
   agreements.set(record.agreement_id, {
     record, agreement_hash: agreementHash, mode: 'agent', authority_check: authorityReport, anchoring, payment: null,
   });
@@ -338,7 +405,7 @@ async function completeIfSigned(entry) {
     },
   };
   const agreementHash = 'sha256:' + v.computeAgreementHash(record);
-  const anchoring = await sealAcceptance(record.agreement_id, agreementHash);
+  const anchoring = await sealAcceptance(entry.origin, record, agreementHash, null);
   agreements.set(record.agreement_id, { record, agreement_hash: agreementHash, mode: 'human', authority_check: null, anchoring, payment: null });
   entry.status = 'accepted';
   entry.agreement_id = record.agreement_id;
@@ -556,7 +623,7 @@ const server = http.createServer(async (req, res) => {
       if (!agreement) return send(res, 404, { error: 'unknown_agreement_id' });
       let blockseeLookup = null;
       if (agreement.anchoring.status !== 'seal_failed') {
-        try { blockseeLookup = await blocksee.verifyHash(agreement.agreement_hash); } catch (err) { blockseeLookup = { error: err.message }; }
+        try { blockseeLookup = await blocksee.verifyHash(agreement.anchoring.sealed_hash || agreement.agreement_hash); } catch (err) { blockseeLookup = { error: err.message }; }
       }
       return send(res, 200, { ...agreement, blocksee_lookup: blockseeLookup });
     }

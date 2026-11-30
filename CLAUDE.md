@@ -24,7 +24,7 @@ You require terms before any transaction, using the **Consenti** protocol. You r
 | 1. Execution | Secret Network | The server verifies its own SecretVM attestation |
 | 2. Terms and authority | Consenti | 409 gate, discovery, hash check, the agent's authority check, acceptance or signature routing |
 | 3. Assurance | Certisyn | The server verifies Certisyn's own SecretVM attestation |
-| 4. Commitment | Blocksee | Human signing on Path B; a hash-only seal of every acceptance record on both paths |
+| 4. Commitment | Blocksee | Human signing on Path B; a seal of every acceptance on both paths, stored by default as a readable PDF receipt |
 | 5. Payment | x402 | Payment bound to the agreement hash. Settlement is simulated |
 
 ## How to run the demo (live mode in Claude Code)

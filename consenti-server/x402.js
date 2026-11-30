@@ -20,16 +20,24 @@ const USDC = '0x036CbD53842c5426634e7929541eC2318f3dCF7e';
 const USDC_DECIMALS = 6;
 const ASSET_CAIP19 = `${NETWORK}/erc20:${USDC}`;
 
-// Binding §6: nonce = SHA-256( binding id || agreement_hash || nonce_salt || uint64_be(payment_seq) )
-// agreement_hash is the raw 32 bytes; nonce_salt is at least 16 raw bytes.
-function deriveNonce(agreementHash, nonceSaltB64u, paymentSeq) {
+// Binding §6:
+//   nonce = SHA-256( binding id || agreement_hash || authority_commitment || nonce_salt || uint64_be(payment_seq) )
+// agreement_hash and authority_commitment are raw 32 bytes; nonce_salt is at
+// least 16 raw bytes. authority_commitment is the hash of the record's
+// canonical `authority` object, which agreement_hash deliberately excludes;
+// without it a settled payment would not fix the authority evidence. A record
+// with no authority object (a human acceptance) uses 32 zero bytes.
+const NO_AUTHORITY = 'sha256:' + '00'.repeat(32);
+function deriveNonce(agreementHash, authorityCommitment, nonceSaltB64u, paymentSeq) {
   const hash = Buffer.from(stripPrefix(agreementHash), 'hex');
+  const authority = Buffer.from(stripPrefix(authorityCommitment || NO_AUTHORITY), 'hex');
   const salt = Buffer.from(nonceSaltB64u || '', 'base64url');
   if (hash.length !== 32) throw new Error('agreement_hash must be 32 bytes');
+  if (authority.length !== 32) throw new Error('authority_commitment must be 32 bytes');
   if (salt.length < 16) throw new Error('nonce_salt must be at least 16 bytes');
   const seq = Buffer.alloc(8);
   seq.writeBigUInt64BE(BigInt(paymentSeq));
-  return '0x' + crypto.createHash('sha256').update(Buffer.concat([Buffer.from(BINDING_ID, 'utf8'), hash, salt, seq])).digest('hex');
+  return '0x' + crypto.createHash('sha256').update(Buffer.concat([Buffer.from(BINDING_ID, 'utf8'), hash, authority, salt, seq])).digest('hex');
 }
 
 function toAtomic(amount) {
@@ -114,6 +122,6 @@ const decodeHeader = (value) => JSON.parse(Buffer.from(value, 'base64').toString
 
 module.exports = {
   BINDING_ID, CORE_ID, NETWORK, USDC, ASSET_CAIP19, STATUS_RANK,
-  deriveNonce, toAtomic, fromAtomic, valueInCurrency, acceptancePolicy, requiredStatus,
+  deriveNonce, NO_AUTHORITY, toAtomic, fromAtomic, valueInCurrency, acceptancePolicy, requiredStatus,
   buildPaymentRequired, simulateSettlement, encodeHeader, decodeHeader,
 };

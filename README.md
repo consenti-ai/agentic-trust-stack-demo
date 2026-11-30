@@ -25,7 +25,7 @@ Under UETA § 14 and ESIGN, a contract formed by an electronic agent already bin
 | Consenti Signature Routing v0.1 | Signature request, 202 pending, gate held closed, human acceptance record | Live demo code for a draft proposal |
 | Certisyn | The server checks Certisyn's own SecretVM attestation | Live. Certisyn does not verify this transaction's claims; that integration does not exist yet |
 | Blocksee | Human signing (Path B) and a hash-only seal of every acceptance record, anchored on Sepolia | Live against Blocksee staging |
-| Consenti x402 Binding v0.2 | PaymentRequired and PaymentPayload with the `consenti` extension, acceptance levels, nonce derived from the agreement hash, seller check before settlement | Live demo code for a draft proposal |
+| Consenti x402 Binding v0.2 | PaymentRequired and PaymentPayload with the `consenti` extension, acceptance levels, nonce derived from the agreement hash and the authority evidence, seller check before settlement | Live demo code for a draft proposal |
 | x402 settlement | The USDC transfer | **Simulated.** No wallet signs and nothing is broadcast |
 
 The run summary at the end of the page is written by the page from the results of the run. It is not a Certisyn attestation.

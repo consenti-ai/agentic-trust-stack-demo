@@ -97,7 +97,15 @@ async function run() {
   assert.equal(badNonce.body.seller_check.steps.nonce, 'fail');
   const badPayer = await payOverX402('full', signed.record.agreement_id, signed.record, signed.agreement_hash, (p) => { p.payload.authorization.from = '0x' + '22'.repeat(20); });
   assert.equal(badPayer.body.seller_check.steps.payment_account, 'fail');
-  console.log('ok  path A: a payment with the wrong nonce or an unlisted payer is not settled');
+  // agreement_hash does not cover `authority`, so a record with swapped
+  // authority evidence still hashes the same. The nonce must catch it.
+  const swapped = JSON.parse(JSON.stringify(signed.record));
+  swapped.authority.grant.grant_hash = 'sha256:' + '33'.repeat(32);
+  const badAuthority = await payOverX402('full', signed.record.agreement_id, swapped, signed.agreement_hash);
+  assert.equal(badAuthority.status, 402);
+  assert.equal(badAuthority.body.seller_check.steps.terms, 'pass');
+  assert.equal(badAuthority.body.seller_check.steps.nonce, 'fail');
+  console.log('ok  path A: a payment with the wrong nonce, an unlisted payer or swapped authority evidence is not settled');
 
   const paid = await payOverX402('full', signed.record.agreement_id, signed.record, signed.agreement_hash);
   assert.equal(paid.status, 200, JSON.stringify(paid.body));

@@ -398,9 +398,14 @@ async function sellerCheck(origin, agreement, payload) {
     notes.payment_account = 'no grant on this path; the payment is tied to the agreement by its nonce, not to a principal-signed account list';
   }
 
-  // 5. Nonce: recompute it from the agreement hash, salt and sequence.
+  // 5. Nonce: recompute it from the agreement hash, the authority evidence,
+  //    the salt and the sequence. Both hashes come from the record this
+  //    seller accepted and stored, never from fields the payer supplies:
+  //    agreement_hash does not cover `authority`, so an inline record with a
+  //    swapped authority object would still pass step 1.
+  const authorityCommitment = agreement.record.authority ? await lib.canonicalHash(agreement.record.authority) : x402.NO_AUTHORITY;
   try {
-    const expected = x402.deriveNonce(agreement.agreement_hash, info.nonce_salt, info.payment_seq);
+    const expected = x402.deriveNonce(agreement.agreement_hash, authorityCommitment, info.nonce_salt, info.payment_seq);
     steps.nonce = expected === auth.nonce && !usedNonces.has(auth.nonce) ? 'pass' : 'fail';
     if (usedNonces.has(auth.nonce)) notes.nonce = 'nonce already used';
   } catch (err) {
@@ -418,7 +423,7 @@ async function sellerCheck(origin, agreement, payload) {
   const unknown = Object.keys(steps).filter((k) => steps[k] === 'unknown');
   const result = values.includes('fail') ? 'fail' : unknown.some((k) => !policy.accept_unknown.includes(k)) ? 'unknown' : 'pass';
   const signed = await lib.signObject({
-    agreement_hash: agreement.agreement_hash, result, steps, notes,
+    agreement_hash: agreement.agreement_hash, authority_commitment: authorityCommitment, result, steps, notes,
     accepted_unknown: unknown.filter((k) => policy.accept_unknown.includes(k)),
     checked_at: new Date().toISOString(),
   }, sellerKey.privateKey, `${lib.didWeb(origin)}#key-1`);

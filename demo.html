@@ -785,12 +785,12 @@ async function startDemo(path) {
   await sleep(1300); if (cancelled) return;
   const payload = (await api('POST', '/acme/agent/pay', { agent, payment_required: challenge.body, record, agreement_hash: agreementHash })).body;
   ev(5,'x402 Binding · PaymentPayload Built (LIVE)',
-    `<span class="hi">nonce</span> = SHA-256(binding ‖ agreement_hash ‖ salt ‖ seq)<br>`
+    `<span class="hi">nonce</span> = SHA-256(binding ‖ agreement_hash ‖ authority_commitment ‖ salt ‖ seq)<br>`
     +`<span class="hi">nonce:</span> ${short(payload.payload.authorization.nonce)}<br>`
     +`<span class="hi">acceptance record:</span> inline<br>`
     +`<span class="warn">wallet signature: simulated</span>`
   );
-  msg('bMsgs','b','Paying over x402. The payment nonce is derived from the agreement hash, so this payment can only be the payment for this agreement.');
+  msg('bMsgs','b','Paying over x402. The payment nonce is derived from the agreement hash and from the authority evidence in the record, so this payment can only be the payment for this agreement as accepted.');
 
   await sleep(1300); if (cancelled) return;
   const paid = await api('POST', '/api/subscribe', null, { 'X-Agreement-Id': agreementId, 'PAYMENT-SIGNATURE': btoa(JSON.stringify(payload)) });

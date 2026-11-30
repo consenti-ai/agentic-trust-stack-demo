@@ -198,7 +198,8 @@ function createAcme({ fetchRef, signer, blockseeApiBase }) {
   }
 
   // Build the x402 PaymentPayload with the Consenti extension (binding §2.2).
-  // The ERC-3009 nonce commits to the agreement; the wallet signature is
+  // The ERC-3009 nonce commits to the agreement and to its authority
+  // evidence; the wallet signature is
   // simulated.
   async function pay(origin, which, { payment_required, record, agreement_hash, payment_seq = 0 }) {
     const offered = payment_required.accepts[0];
@@ -208,7 +209,8 @@ function createAcme({ fetchRef, signer, blockseeApiBase }) {
     }
     const nonceSalt = lib.b64u(crypto.randomBytes(16));
     const nowSec = Math.floor(Date.now() / 1000);
-    const info = { ...ext.info, acceptance: record, agreement_hash, payment_seq, nonce_salt: nonceSalt };
+    const authorityCommitment = record.authority ? await lib.canonicalHash(record.authority) : x402.NO_AUTHORITY;
+    const info = { ...ext.info, acceptance: record, agreement_hash, authority_commitment: authorityCommitment, payment_seq, nonce_salt: nonceSalt };
     if (record.authority?.grant) info.grant = record.authority.grant;
     committed[which] += x402.fromAtomic(offered.amount);
     return {
@@ -220,7 +222,7 @@ function createAcme({ fetchRef, signer, blockseeApiBase }) {
         authorization: {
           from: ACME_WALLET, to: offered.payTo, value: offered.amount,
           validAfter: String(nowSec - 5), validBefore: String(nowSec + offered.maxTimeoutSeconds),
-          nonce: x402.deriveNonce(agreement_hash, nonceSalt, payment_seq),
+          nonce: x402.deriveNonce(agreement_hash, authorityCommitment, nonceSalt, payment_seq),
         },
       },
       extensions: { consenti: { info, schema: ext.schema } },

@@ -709,7 +709,7 @@ async function startDemo(path) {
     msg('sMsgs','s','Acceptance record received. Agent signature, Acme\'s grant, revocation status and scope all verified. No human signature is needed on this path.');
     await sleep(1200); if (cancelled) return;
     layer(4);
-    showSeal(accepted.body.anchoring, 'No signing ceremony on this path. Blocksee records the acceptance: its hash is sealed and listed under Sealed Documents.');
+    showSeal(accepted.body.anchoring, 'No signing ceremony on this path. Blocksee records the acceptance, and it is listed under Sealed Documents, where the receipt can be opened.');
   } else {
     // ── 5B. Route for human signature — LIVE ──
     // The agent sends a signature request instead of an acceptance. The
@@ -864,7 +864,11 @@ function showSeal(anchoring, note) {
   sealOk = anchoring && anchoring.status !== 'seal_failed';
   if (sealOk) {
     ev(4,'Blocksee · Acceptance Sealed (LIVE)',
-      `<span class="hi">sealed hash:</span> ${short(anchoring.agreement_hash)}<br>`
+      (anchoring.sealed === 'receipt'
+        ? `<span class="hi">sealed:</span> a PDF receipt naming the terms, the acceptor and the authority, stored in Blocksee<br>`
+          +`<span class="hi">receipt hash:</span> ${short(anchoring.sealed_hash)}<br>`
+          +`<span class="hi">agreement hash (printed in the receipt):</span> ${short(anchoring.agreement_hash)}<br>`
+        : `<span class="hi">sealed hash:</span> ${short(anchoring.agreement_hash)} (hash only, nothing stored)<br>`)
       +`<span class="hi">seal:</span> ${anchoring.seal_uuid}<br>`
       +`<span class="hi">anchor:</span> ${anchoring.status} on ${anchoring.chain_id}<br>`
       +note

@@ -66,4 +66,48 @@ function renderAgreementPdf({ title, recital, clauses, parties, termsRef }) {
   });
 }
 
-module.exports = { renderAgreementPdf };
+// A one-document, human-readable account of an acceptance: which terms, who
+// accepted, under what authority, and the hashes that let a verifier check
+// it. Blocksee stores this PDF with the seal so the acceptance can be opened
+// and read from Sealed Documents. `sections` is a list of
+// { heading, rows: [[label, value], ...] } followed by the terms themselves.
+function renderReceiptPdf({ title, subtitle, sections, terms, footer }) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: PAGE_SIZE, margins: { top: 64, bottom: 64, left: 64, right: 64 } });
+    const chunks = [];
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    doc.font('Helvetica-Bold').fontSize(18).text(title);
+    doc.moveDown(0.2);
+    doc.font('Helvetica').fontSize(11).fillColor('#444444').text(subtitle);
+    doc.fillColor('#000000').moveDown(1);
+
+    sections.forEach((section) => {
+      doc.font('Helvetica-Bold').fontSize(12).text(section.heading);
+      doc.moveDown(0.3);
+      section.rows.forEach(([label, value]) => {
+        doc.font('Helvetica-Bold').fontSize(9).text(`${label}: `, { continued: true });
+        doc.font('Helvetica').fontSize(9).text(String(value));
+      });
+      doc.moveDown(0.8);
+    });
+
+    doc.font('Helvetica-Bold').fontSize(12).text('The terms accepted');
+    doc.moveDown(0.3);
+    doc.font('Helvetica').fontSize(9).text(terms.recital, { align: 'justify' });
+    doc.moveDown(0.5);
+    terms.clauses.forEach((clause, i) => {
+      doc.font('Helvetica-Bold').fontSize(9).text(`${i + 1}. ${clause.heading}. `, { continued: true });
+      doc.font('Helvetica').fontSize(9).text(clause.text, { align: 'justify' });
+      doc.moveDown(0.35);
+    });
+
+    doc.moveDown(0.8);
+    doc.font('Helvetica-Oblique').fontSize(8).fillColor('#444444').text(footer, { align: 'left' });
+    doc.end();
+  });
+}
+
+module.exports = { renderAgreementPdf, renderReceiptPdf };

@@ -31,10 +31,26 @@ const mockServer = http.createServer((req, res) => {
     const get = req.url.match(/^\/api\/v1\/agreements\/(\d+)$/);
     if (req.method === 'GET' && get) return reply(200, mock.agreements.get(Number(get[1])));
     if (req.method === 'POST' && req.url === '/api/v1/verifications/seal') {
-      const body = JSON.parse(Buffer.concat(chunks).toString());
-      assert.match(body.file_hash, /^[0-9a-f]{64}$/);
+      const raw = Buffer.concat(chunks);
+      let body;
+      if ((req.headers['content-type'] || '').startsWith('multipart/form-data')) {
+        // Stored seal: Blocksee hashes the uploaded file itself and accepts PDFs.
+        const text = raw.toString('latin1');
+        const head = text.match(/name="file"; filename="([^"]+)"\r\nContent-Type: ([^\r]+)\r\n\r\n/);
+        assert.ok(head, 'stored seal must carry a file part');
+        assert.equal(head[2], 'application/pdf');
+        const start = head.index + head[0].length;
+        const end = text.indexOf('\r\n--', start);
+        const file = raw.subarray(start, end);
+        assert.equal(file.subarray(0, 5).toString(), '%PDF-');
+        body = { file_hash: require('crypto').createHash('sha256').update(file).digest('hex'), name: head[1], stored: true, text: file.toString('latin1') };
+      } else {
+        body = JSON.parse(raw.toString());
+        assert.match(body.file_hash, /^[0-9a-f]{64}$/);
+        body.stored = false;
+      }
       mock.seals.push(body);
-      return reply(201, { id: mock.seals.length, uuid: `seal-${mock.seals.length}`, name: body.name, file_hash: body.file_hash, file_stored: false, sealed_at: new Date().toISOString(), verified: false, blockchain_tx_hash: null });
+      return reply(201, { id: mock.seals.length, uuid: `seal-${mock.seals.length}`, name: body.name, file_hash: body.file_hash, file_stored: body.stored, sealed_at: new Date().toISOString(), verified: false, blockchain_tx_hash: null });
     }
     if (req.method === 'POST' && req.url === '/api/v1/verify/hash') {
       const { hash } = JSON.parse(Buffer.concat(chunks).toString());
@@ -89,7 +105,13 @@ async function run() {
   assert.equal(accepted.body.agreement_hash, signed.agreement_hash);
   assert.equal(accepted.body.anchoring.provider, 'blocksee');
   assert.equal(accepted.body.anchoring.status, 'queued');
-  assert.equal('sha256:' + mock.seals.at(-1).file_hash, signed.agreement_hash, 'Blocksee seal hash equals agreement_hash');
+  // Default mode: Blocksee stores a PDF receipt and anchors the receipt's hash.
+  assert.equal(accepted.body.anchoring.sealed, 'receipt');
+  assert.equal(accepted.body.anchoring.file_stored, true);
+  assert.equal(accepted.body.anchoring.agreement_hash, signed.agreement_hash);
+  assert.equal(mock.seals.at(-1).stored, true);
+  assert.match(mock.seals.at(-1).name, /^consenti-acceptance-.+\.pdf$/);
+  assert.equal('sha256:' + mock.seals.at(-1).file_hash, accepted.body.anchoring.sealed_hash, 'Blocksee hashed the same receipt the seller reports');
   console.log('ok  path A: signed record accepted, authority valid, agreement_hash sealed through Blocksee');
 
   const badNonce = await payOverX402('full', signed.record.agreement_id, signed.record, signed.agreement_hash, (p) => { p.payload.authorization.nonce = '0x' + '11'.repeat(32); });
@@ -161,7 +183,10 @@ async function run() {
   agreement.parties[1].signed = true;
   const done = await (await fetch(routed.body.status_url)).json();
   assert.equal(done.status, 'accepted');
-  assert.equal('sha256:' + mock.seals.at(-1).file_hash, done.agreement_hash);
+  assert.equal(done.anchoring.sealed, 'receipt');
+  assert.equal(mock.seals.at(-1).stored, true);
+  assert.equal('sha256:' + mock.seals.at(-1).file_hash, done.anchoring.sealed_hash);
+  assert.equal(done.anchoring.agreement_hash, done.agreement_hash);
   const human = await (await fetch(`${BASE}/api/agreements/${done.agreement_id}`)).json();
   assert.equal(human.record.acceptor.acceptor_type, 'human');
   assert.equal(human.record.extensions['consenti/signature-routing/v0.1'].completion.attested_by, 'service');

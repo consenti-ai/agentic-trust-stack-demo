@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node test/e2e.js"
+    "test": "node test/e2e.js && node test/payment-retry.js"
   },
   "dependencies": {
     "@consenti-ai/verifier": "^0.1.2",

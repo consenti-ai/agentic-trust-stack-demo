@@ -87,6 +87,18 @@ const sellerKey = lib.generateKey(); // signs seller_check records; demo key
 const agreements = new Map();  // agreement_id -> { record, agreement_hash, mode, authority_check, anchoring, payment, ... }
 const pending = new Map();     // pending_id   -> signature request awaiting signatures
 const usedNonces = new Set();
+const paymentQueue = new Map(); // agreement_id -> the last payment attempt queued for that agreement
+
+// Runs payment attempts for one agreement strictly one after another. The
+// seller check awaits network fetches, so without this two attempts that
+// arrive together both pass the check before either is recorded as settled.
+function inPaymentOrder(agreementId, task) {
+  const run = (paymentQueue.get(agreementId) || Promise.resolve()).then(task);
+  const tail = run.catch(() => {});
+  paymentQueue.set(agreementId, tail);
+  tail.then(() => { if (paymentQueue.get(agreementId) === tail) paymentQueue.delete(agreementId); });
+  return run;
+}
 
 // ── HTTP helpers ─────────────────────────────────────────────────────────
 // Behind SecretVM's Traefik the public scheme is https; locally it is http.
@@ -402,22 +414,33 @@ async function sellerCheck(origin, agreement, payload) {
   //    the salt and the sequence. Both hashes come from the record this
   //    seller accepted and stored, never from fields the payer supplies:
   //    agreement_hash does not cover `authority`, so an inline record with a
-  //    swapped authority object would still pass step 1.
+  //    swapped authority object would still pass step 1. This agreement calls
+  //    for one payment, so the only sequence number it can carry is 0.
   const authorityCommitment = agreement.record.authority ? await lib.canonicalHash(agreement.record.authority) : x402.NO_AUTHORITY;
   try {
     const expected = x402.deriveNonce(agreement.agreement_hash, authorityCommitment, info.nonce_salt, info.payment_seq);
     steps.nonce = expected === auth.nonce && !usedNonces.has(auth.nonce) ? 'pass' : 'fail';
     if (usedNonces.has(auth.nonce)) notes.nonce = 'nonce already used';
+    if (info.payment_seq !== 0) {
+      steps.nonce = 'fail';
+      notes.nonce = 'this agreement calls for one payment, payment_seq 0';
+    }
   } catch (err) {
     steps.nonce = 'fail';
     notes.nonce = err.message;
   }
 
   // 6. Payment terms: payee, asset, network and amount are the ones offered,
-  //    and the payee is the one declared in the terms document.
+  //    the payee is the one declared in the terms document, and the
+  //    authorization is inside its validity window.
   const accepted = payload?.accepted || {};
   steps.payment_terms = auth.to === PAY_TO && TERMS.payment.pay_to === PAY_TO && accepted.asset === offered.asset
     && accepted.network === offered.network && auth.value === offered.amount && accepted.amount === offered.amount ? 'pass' : 'fail';
+  const nowSec = Date.now() / 1000;
+  if (!(nowSec > Number(auth.validAfter) && nowSec < Number(auth.validBefore))) {
+    steps.payment_terms = 'fail';
+    notes.payment_terms = 'the payment authorization is outside its validity window';
+  }
 
   const values = Object.values(steps);
   const unknown = Object.keys(steps).filter((k) => steps[k] === 'unknown');
@@ -428,6 +451,20 @@ async function sellerCheck(origin, agreement, payload) {
     checked_at: new Date().toISOString(),
   }, sellerKey.privateKey, `${lib.didWeb(origin)}#key-1`);
   return signed;
+}
+
+// The answer for an agreement that is already paid: the original outcome, and
+// never a second settlement. A buyer that lost the first response gets its
+// receipt back by sending the same payload again. A buyer that sent a different
+// payment is told that this one was not settled.
+function alreadyPaid(res, agreement, action, header) {
+  const { settlement, settled_at } = agreement.payment;
+  const body = { status: 'allowed', action, agreement_id: agreement.record.agreement_id, paid_at: settled_at, settlement };
+  if (!header) return send(res, 200, body);
+  let nonce = null;
+  try { nonce = x402.decodeHeader(header)?.payload?.authorization?.nonce; } catch { /* unreadable: not the original payment */ }
+  body.submitted_payment = nonce === agreement.payment.nonce ? 'already_settled' : 'not_settled';
+  return send(res, 200, body, { 'PAYMENT-RESPONSE': x402.encodeHeader(settlement) });
 }
 
 async function handleGated(req, res, origin, action) {
@@ -445,13 +482,11 @@ async function handleGated(req, res, origin, action) {
   if (!agreement || agreement.record.terms_ref.terms_hash !== TERMS_HASH) {
     return send(res, 409, agreementRequired(origin, action), { ...link, 'Content-Type': 'application/agreement+json' });
   }
-  if (agreement.payment) {
-    return send(res, 200, { status: 'allowed', action, agreement_id: agreement.record.agreement_id, paid_at: agreement.payment.settled_at });
-  }
+  const header = req.headers['payment-signature'];
+  if (agreement.payment) return alreadyPaid(res, agreement, action, header);
 
   // Terms are accepted; payment is still owed. This is where x402 starts.
   const paymentRequired = x402.buildPaymentRequired({ resourceUrl: origin + req.url, price: TERMS.pricing, payTo: PAY_TO, termsRef: { terms_url: origin + TERMS_PATH, terms_hash: TERMS_HASH } });
-  const header = req.headers['payment-signature'];
   if (!header) {
     return send(res, 402, paymentRequired, { 'PAYMENT-REQUIRED': x402.encodeHeader(paymentRequired) });
   }
@@ -462,6 +497,13 @@ async function handleGated(req, res, origin, action) {
     // Binding §2.3: a payload without the extension is not settled.
     return send(res, 402, { ...paymentRequired, error: 'The consenti extension is required in PaymentPayload' }, { 'PAYMENT-REQUIRED': x402.encodeHeader(paymentRequired) });
   }
+  return inPaymentOrder(agreement.record.agreement_id, () => settlePayment(res, { origin, agreement, action, header, payload, paymentRequired }));
+}
+
+// Runs only through inPaymentOrder, so nothing else can settle this agreement
+// between the check below and the record of the settlement.
+async function settlePayment(res, { origin, agreement, action, header, payload, paymentRequired }) {
+  if (agreement.payment) return alreadyPaid(res, agreement, action, header);
   const check = await sellerCheck(origin, agreement, payload);
   if (check.result !== 'pass') {
     return send(res, 402, { ...paymentRequired, error: 'Seller check did not pass; payment was not settled', seller_check: check }, { 'PAYMENT-REQUIRED': x402.encodeHeader(paymentRequired) });
@@ -477,7 +519,7 @@ async function handleGated(req, res, origin, action) {
     // set by the chain. Here it is this server's clock and proves nothing.
     trusted_time: { source: 'x402_settlement', simulated: true, time: settledAt },
   } } };
-  agreement.payment = { settlement, settled_at: settledAt, seller_check: check };
+  agreement.payment = { nonce: payload.payload.authorization.nonce, settlement, settled_at: settledAt, seller_check: check };
   return send(res, 200, { status: 'allowed', action, agreement_id: agreement.record.agreement_id, settlement }, { 'PAYMENT-RESPONSE': x402.encodeHeader(settlement) });
 }
 

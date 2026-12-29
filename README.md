@@ -54,7 +54,16 @@ cd consenti-server
 npm test
 ```
 
-Runs both paths, and several refusals, against a mock of Blocksee's REST API. Nothing is sent to Blocksee.
+Runs both paths, and several refusals, against a mock of Blocksee's REST API, then the payment retry tests. Nothing is sent to Blocksee.
+
+`node test/payment-retry.js` runs the retry tests alone: concurrent payments, duplicate and lost responses, and a raised payment counter.
+
+## Lost responses and retries
+
+One agreement here is one purchase, and it settles once. This follows the retry rule drafted for x402 Binding v0.3.
+
+- **Buyer.** `/acme/agent/pay` signs one payload per purchase and returns the same one if asked again. After a lost response, send that payload again. If it has expired, the buyer signs again with the same salt, so the nonce does not change and a token contract would accept only one of the two.
+- **Seller.** Payment attempts for one agreement are handled one at a time. If the agreement is already paid, the answer is `200` with the original settlement and `PAYMENT-RESPONSE`. `submitted_payment` says whether the payment just sent is the one that settled (`already_settled`) or was left unsettled (`not_settled`).
 
 ## Layout
 
@@ -68,6 +77,7 @@ consenti-server/
   pdf.js         renders the terms as a PDF that carries the Consenti terms hash
   lib.js         canonical hashing (via @consenti-ai/verifier), ES256, did:web
   test/e2e.js    end-to-end test with a mock Blocksee API
+  test/payment-retry.js  one purchase settles once: retries, lost responses, concurrency
 demo.html        the demo page
 ```
 
@@ -75,7 +85,8 @@ Buyer and seller share one process for the demo. They talk to each other only ov
 
 ## Limits to know before presenting
 
-- Keys are generated at start-up and state is in memory. A restart loses agreements and issues new grants.
+- Keys are generated at start-up and state is in memory. A restart loses agreements, payments and signed payloads, and issues new grants, so the once-only rule for payments does not hold across a restart.
+- Simulated settlement always succeeds at once. The case where a settlement's outcome is unknown is not modelled.
 - The sample terms are not reviewed by counsel.
 - On Path B, Blocksee vouches that each person signed (`attested_by: service`). The signer's own key does not sign the record. Under Authority v0.3 a verifier would report that approval as server-attested.
 - A Blocksee seal appears under Sealed Documents as a filename and a hash. Blocksee has no view that lists acceptances with their agent, terms and authority status.

@@ -9,6 +9,8 @@ const http = require('http');
 const assert = require('assert');
 const { spawn } = require('child_process');
 const path = require('path');
+const lib = require('../lib');
+const x402 = require('../x402');
 
 const MOCK_PORT = 4791;
 const PORT = 4790;
@@ -45,6 +47,12 @@ const mockServer = http.createServer((req, res) => {
   });
 });
 
+// Rebuild a payload's nonce the way a buyer would, after changing its inputs.
+function resign(payload, { authorityCommitment }) {
+  const info = payload.extensions.consenti.info;
+  info.authority_commitment = authorityCommitment;
+  payload.payload.authorization.nonce = x402.deriveNonce(info.agreement_hash, info.authority_commitment, info.nonce_salt, info.payment_seq);
+}
 const post = (route, body, headers = {}) => fetch(BASE + route, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined });
 const json = async (r) => ({ status: r.status, body: await r.json(), headers: r.headers });
 const b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64');
@@ -101,7 +109,8 @@ async function run() {
   // authority evidence still hashes the same. The nonce must catch it.
   const swapped = JSON.parse(JSON.stringify(signed.record));
   swapped.authority.grant.grant_hash = 'sha256:' + '33'.repeat(32);
-  const badAuthority = await payOverX402('full', signed.record.agreement_id, swapped, signed.agreement_hash);
+  const swappedCommitment = await lib.canonicalHash(swapped.authority);
+  const badAuthority = await payOverX402('full', signed.record.agreement_id, signed.record, signed.agreement_hash, (p) => { p.extensions.consenti.info.acceptance = swapped; resign(p, { authorityCommitment: swappedCommitment }); });
   assert.equal(badAuthority.status, 402);
   assert.equal(badAuthority.body.seller_check.steps.terms, 'pass');
   assert.equal(badAuthority.body.seller_check.steps.nonce, 'fail');

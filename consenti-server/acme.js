@@ -32,6 +32,7 @@ function createAcme({ fetchRef, signer, blockseeApiBase }) {
   };
   const grants = new Map();        // `${origin}|${agent}` -> signed credential
   const committed = { full: 0, limited: 0 }; // running total for aggregate_cap
+  const payments = new Map();      // `${agreement_hash}|${payment_seq}` -> { offer, nonceSalt, last, counted }
 
   const principalDid = (origin) => lib.didWeb(origin, 'acme');
   const agentKeyRef = (origin, which) => `${principalDid(origin)}#agent-${which}`;
@@ -197,22 +198,53 @@ function createAcme({ fetchRef, signer, blockseeApiBase }) {
     };
   }
 
+  // One purchase settles once. The purchase is identified by the agreement and
+  // the payment's place in it, and it keeps one nonce salt. Asking again
+  // returns the payload already signed. If that has expired, it is signed again
+  // with the same salt, so the nonce is the same and a token contract would
+  // accept only one of the two (binding v0.3 draft, §2). A new salt would give a
+  // new nonce, and both payments could settle.
+  function pay(origin, which, request) {
+    const { payment_required, agreement_hash, payment_seq = 0 } = request;
+    const key = `${agreement_hash}|${payment_seq}`;
+    const { amount, asset, network, payTo } = payment_required.accepts[0];
+    const offer = JSON.stringify({ amount, asset, network, payTo });
+    let purchase = payments.get(key);
+    if (purchase && purchase.offer !== offer) {
+      throw Object.assign(new Error('A payment for this purchase is already signed for a different offer.'), { status: 409 });
+    }
+    if (!purchase) {
+      purchase = { offer, nonceSalt: lib.b64u(crypto.randomBytes(16)), last: null, counted: false };
+      payments.set(key, purchase);
+    }
+    // Chained without an await in between, so two calls at once share a payload.
+    const previous = purchase.last || Promise.resolve(null);
+    purchase.last = previous.catch(() => null).then((payload) =>
+      payload && Number(payload.payload.authorization.validBefore) > Date.now() / 1000
+        ? payload
+        : signPayment(origin, which, request, purchase.nonceSalt)
+    ).then((payload) => {
+      // Once per purchase, however many times it is signed.
+      if (!purchase.counted) { purchase.counted = true; committed[which] += x402.fromAtomic(amount); }
+      return payload;
+    });
+    return purchase.last;
+  }
+
   // Build the x402 PaymentPayload with the Consenti extension (binding §2.2).
   // The ERC-3009 nonce commits to the agreement and to its authority
   // evidence; the wallet signature is
   // simulated.
-  async function pay(origin, which, { payment_required, record, agreement_hash, payment_seq = 0 }) {
+  async function signPayment(origin, which, { payment_required, record, agreement_hash, payment_seq = 0 }, nonceSalt) {
     const offered = payment_required.accepts[0];
     const ext = payment_required.extensions.consenti;
     if (ext.info.terms_ref.terms_hash !== record.terms_ref.terms_hash) {
       throw new Error('PaymentRequired names different terms from the ones accepted; the acceptance does not carry over.');
     }
-    const nonceSalt = lib.b64u(crypto.randomBytes(16));
     const nowSec = Math.floor(Date.now() / 1000);
     const authorityCommitment = record.authority ? await lib.canonicalHash(record.authority) : x402.NO_AUTHORITY;
     const info = { ...ext.info, acceptance: record, agreement_hash, authority_commitment: authorityCommitment, payment_seq, nonce_salt: nonceSalt };
     if (record.authority?.grant) info.grant = record.authority.grant;
-    committed[which] += x402.fromAtomic(offered.amount);
     return {
       x402Version: 2,
       resource: payment_required.resource,
